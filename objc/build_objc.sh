@@ -1,8 +1,8 @@
-////////////////////////////////////////////////////////////////////////////////
-// build_objc.sh —— theos 交叉编译 iOS 版的构建脚本
-// 可在 Linux / macOS / Termux 上运行（需要 THEOS 已配置好 iOS SDK）
-////////////////////////////////////////////////////////////////////////////////
 #!/usr/bin/env bash
+# 
+# build_objc.sh —— theos 交叉编译 iOS 版的构建脚本
+# 可在 Linux / macOS / Termux 上运行（需要 THEOS 已配置好 iOS SDK）
+# 
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -34,24 +34,52 @@ fi
 echo "==> THEOS : $THEOS"
 echo "==> SDK   : $SDK"
 
-CC="${THEOS}/toolchain/linux/iphone/bin/clang"
-[ -x "$CC" ] || CC="$(command -v clang)"
+# 找 theos 的交叉 clang（不同版本路径不同）
+CC=""
+for c in \
+  "$THEOS/toolchain/linux/iphone/bin/clang" \
+  "$THEOS/toolchain/linux/iphone/bin/arm64-apple-darwin-clang" \
+  "$THEOS/toolchain/Linux/iphone/bin/clang" \
+  "/opt/theos/toolchain/linux/iphone/bin/clang"; do
+  if [ -x "$c" ]; then CC="$c"; break; fi
+done
+
+# 没有 theos 私有工具链时，用系统 clang + --target
+if [ -z "$CC" ]; then
+  CC="$(command -v clang)"
+  TARGET_FLAGS="--target=arm64-apple-ios14.0 -arch arm64"
+else
+  TARGET_FLAGS="-arch arm64 -arch arm64e -miphoneos-version-min=14.0"
+fi
+echo "==> CC    : $CC"
 
 # ---------- 2. 清理 ----------
 rm -rf "$OUT"
 mkdir -p "$APP"
 
 # ---------- 3. 编译 ----------
-ARCH_FLAGS="-arch arm64 -arch arm64e -miphoneos-version-min=14.0"
 
-"$CC" -isysroot "$SDK" $ARCH_FLAGS \
-  -fobjc-arc -O2 -fembed-bitcode-marker \
+
+# Linux 上用系统 clang 时要指定 lld 和 Mach-O 目标
+EXTRA_LD=""
+if [ -z "${THEOS_TOOLCHAIN:-}" ] && ! "$CC" --version 2>/dev/null | grep -qi apple; then
+  EXTRA_LD="-fuse-ld=lld -Wl,-platform_version,ios,14.0,15.6"
+fi
+
+"$CC" -isysroot "$SDK" $TARGET_FLAGS $EXTRA_LD \
+  -fobjc-arc -O2 \
   -I "$SRC" \
+  -F "$SDK/System/Library/Frameworks" \
+  -L "$SDK/usr/lib" \
   -framework UIKit -framework Foundation -framework CoreGraphics \
   -framework QuartzCore -framework ImageIO \
   -lz \
   -o "$APP/GameTool" \
-  "$SRC"/*.m
+  "$SRC"/*.m \
+  2>&1 || {
+    echo "❌ 编译失败"
+    exit 1
+  }
 
 echo "==> 编译完成"
 
