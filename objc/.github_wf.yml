@@ -1,0 +1,49 @@
+name: Build IPA (ObjC / Linux runner)
+
+on:
+  push:
+    branches: [main]
+    paths: ['objc/**']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache theos
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-${{ runner.os }}-v1
+
+      - name: Install theos + iOS SDK
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq make clang lld libssl-dev libxml2-dev libicu-dev zlib1g-dev unzip
+          if [ ! -d "$HOME/theos" ]; then
+            git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          fi
+          mkdir -p "$HOME/theos/sdks"
+          if [ ! -d "$HOME/theos/sdks/iPhoneOS15.6.sdk" ]; then
+            cd "$HOME/theos/sdks"
+            curl -fL -o sdk.zip https://github.com/theos/sdks/releases/download/master/iPhoneOS15.6.sdk.zip
+            unzip -q sdk.zip && rm -f sdk.zip
+          fi
+          ls -d "$HOME/theos/sdks/"*
+
+      - name: Build
+        env:
+          THEOS: ${{ github.workspace }}/../theos
+        run: |
+          export THEOS="$HOME/theos"
+          cd objc
+          bash build_objc.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameTool-objc-ipa
+          path: objc/out/GameTool.ipa
+          retention-days: 30
