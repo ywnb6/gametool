@@ -28,8 +28,8 @@ jobs:
           mkdir -p "$HOME/theos/sdks"
           if [ ! -d "$HOME/theos/sdks/iPhoneOS15.6.sdk" ]; then
             cd "$HOME/theos/sdks"
-            curl -fL -o sdk.zip https://github.com/theos/sdks/releases/download/master/iPhoneOS15.6.sdk.zip
-            unzip -q sdk.zip && rm -f sdk.zip
+            curl -fL -o sdk.tar.xz "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz"
+            tar -xf sdk.tar.xz && rm -f sdk.tar.xz
           fi
           ls -d "$HOME/theos/sdks/"*
 
