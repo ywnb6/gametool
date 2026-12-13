@@ -1,0 +1,50 @@
+name: GameTool
+options:
+  bundleIdPrefix: com.dsh
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  GameTool:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Presets
+        type: folder      # 整目录作为 Bundle 资源，保留 .imazingapp 原样
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: GameTool
+        CFBundleName: GameTool
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "1"
+        CFBundleIdentifier: com.dsh.gametool
+        MinimumOSVersion: "15.0"
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: iMazing App Preset
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.imazingapp.preset]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.imazingapp.preset
+            UTTypeDescription: iMazing App Preset
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [imazingapp]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.dsh.gametool
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
