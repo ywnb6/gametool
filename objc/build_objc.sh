@@ -62,8 +62,24 @@ mkdir -p "$APP"
 
 # Linux 上用系统 clang 时要指定 lld 和 Mach-O 目标
 EXTRA_LD=""
-if [ -z "${THEOS_TOOLCHAIN:-}" ] && ! "$CC" --version 2>/dev/null | grep -qi apple; then
+if ! "$CC" --version 2>/dev/null | grep -qi apple; then
   EXTRA_LD="-fuse-ld=lld -Wl,-platform_version,ios,14.0,15.6"
+
+  # __isPlatformVersionAtLeast / libarclite 需要 clang 自带的 iOS 运行库
+  RT="$(dirname "$($CC -print-prog-name=ld.lld 2>/dev/null)")"
+  for d in \
+    "$RT/../lib/clang"/*/lib/darwin \
+    /usr/lib/clang/*/lib/darwin \
+    "$SDK/usr/lib"; do
+    if [ -d "$d" ]; then
+      EXTRA_LD="$EXTRA_LD -L$d"
+    fi
+  done
+  # 显式拉 libclang_rt.ios.a（有就链）
+  for rt in "$RT/../lib/clang"/*/lib/darwin/libclang_rt.ios.a \
+            /usr/lib/clang/*/lib/darwin/libclang_rt.ios.a; do
+    [ -f "$rt" ] && EXTRA_LD="$EXTRA_LD $rt"
+  done
 fi
 
 "$CC" -isysroot "$SDK" $TARGET_FLAGS $EXTRA_LD \
@@ -74,6 +90,8 @@ fi
   -framework UIKit -framework Foundation -framework CoreGraphics \
   -framework QuartzCore -framework ImageIO \
   -lz \
+  -Wl,-U,___isPlatformVersionAtLeast \
+  -Wl,-undefined,dynamic_lookup \
   -o "$APP/GameTool" \
   "$SRC"/*.m \
   2>&1 || {
